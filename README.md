@@ -10,7 +10,7 @@ A Claude skill for writing Persian (Farsi) text that an AI voice reads correctly
 | `SKILL.md` | Workflow and settings Claude follows |
 | `references/rules-fa.md` | Full rules in Persian, with examples |
 | `scripts/tts_chunk.py` | Splits narration into ~45 s / ≤900-char chunks at beat boundaries |
-| `scripts/tts_lint.py` | Checks chunks: forbidden marks, digits, long sentences, foreign names, homographs, ezafe risk, tag energy |
+| `scripts/tts_lint.py` | Checks chunks: forbidden marks, digits, abbreviations/units, missing half-spaces, long sentences, foreign names, homographs, ezafe risk, tag energy |
 | `scripts/tts_generate.py` | Voices each chunk with ElevenLabs, with lexicon swap and request stitching |
 | `lexicon.json` | Pronunciation swaps (`from` → `to`) |
 
@@ -27,6 +27,9 @@ python -X utf8 scripts/tts_lint.py narration.txt                # repeat until 0
 ELEVENLABS_API_KEY=... python -X utf8 scripts/tts_generate.py narration.txt <voice_id>
 ```
 Python 3.8+ is enough; there are no dependencies.
+
+## Credits
+Parts of the rules were merged from [denizpan/elevenlabs-skill](https://github.com/denizpan/elevenlabs-skill) and [mmgghh/persian-writing-skills](https://github.com/mmgghh/persian-writing-skills) (both MIT).
 
 ## License
 MIT

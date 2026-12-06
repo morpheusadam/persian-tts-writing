@@ -81,6 +81,12 @@ def lint_chunk(name, raw, out):
         left = spoken[max(0, m.start() - 12):m.start()]
         if not re.search(r'[A-Za-z][A-Za-z\-]*-?$', left):
             add('ERROR', 'عدد با رقم: با حروف بنویس', spoken[max(0, m.start() - 25):m.end() + 25])
+    # 3b. abbreviations and units (TTS normalizer is weak outside English)
+    for m in re.finditer(r'(?<!\S)(?:ه\.ش|ه\.ق|ق\.م|م\.|ص\.|ج\.|km|kg|cm|mm|m|kw|mph)(?=\s|$|[،.])', spoken):
+        add('ERROR', 'مخفف یا واحد: کامل بنویس (هجری شمسی، پیش از میلاد، میلادی، کیلومتر، کیلوگرم ...)', spoken[max(0, m.start() - 20):m.end() + 20])
+    # 3c. missing half-space (read as two words)
+    for m in re.finditer(r'(?<![\w‌])(?:ن?می) (?=[آ-ی])|(?<=[آ-ی]) (?:ها|های|هایی|تر|ترین)(?![\w‌])', spoken):
+        add('WARN', 'نیم‌فاصله‌ی جاافتاده («می‌»، «‌ها»، «‌تر»): با نیم‌فاصله بچسبان', spoken[max(0, m.start() - 20):m.end() + 20])
     # 4. spacing around marks
     for m in re.finditer(r'\s[،.؟!]', spoken):
         add('ERROR', 'فاصله قبل از علامت', spoken[max(0, m.start() - 25):m.end() + 10])

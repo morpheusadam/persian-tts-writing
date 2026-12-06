@@ -7,7 +7,8 @@ Usage:  set ELEVENLABS_API_KEY, then
 - input = output of tts_chunk.py (chunks headed «===== ... =====»)
 - lexicon swap is applied only to the text sent to TTS (whole-word, case-insensitive)
 - request stitching: previous_text / next_text = 400 chars of neighbour chunks, tags stripped;
-  if the model rejects them, the chunk is resent without them
+  skipped on eleven_v3 (it rejects them); if any model rejects them, the chunk is resent without them
+- language_code "fa" on v3/v4 (--lang), optional fixed --seed for consistent takes
 - writes out_dir/chunk-01.mp3, chunk-02.mp3, ... (no external packages needed)
 """
 import argparse
@@ -36,8 +37,12 @@ def spoken(text, lex):
     return text
 
 
-def tts(key, voice, model, text, prev=None, nxt=None):
+def tts(key, voice, model, text, prev=None, nxt=None, lang=None, seed=None):
     body = {'text': text, 'model_id': model, 'voice_settings': SETTINGS}
+    if lang:
+        body['language_code'] = lang
+    if seed is not None:
+        body['seed'] = seed
     if prev:
         body['previous_text'] = prev
     if nxt:
@@ -57,10 +62,14 @@ def main():
     ap.add_argument('--model', default='eleven_v4')
     ap.add_argument('--out', default='tts_out')
     ap.add_argument('--lexicon', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'lexicon.json'))
+    ap.add_argument('--seed', type=int, default=None, help='same seed for every chunk (more consistent takes)')
+    ap.add_argument('--lang', default='fa', help='language_code sent on v3/v4; "" to skip')
     a = ap.parse_args()
     key = os.environ.get('ELEVENLABS_API_KEY')
     if not key:
         sys.exit('set ELEVENLABS_API_KEY first')
+    v3 = a.model.startswith('eleven_v3')  # v3 rejects previous_text/next_text
+    lang = a.lang if a.lang and a.model.startswith(('eleven_v3', 'eleven_v4')) else None
     lex = load_lexicon(a.lexicon)
     raw = open(a.path, encoding='utf-8-sig').read().replace('\r', '')
     chunks = [c.strip() for c in HEAD.split(raw) if c.strip()]
@@ -68,13 +77,16 @@ def main():
     plain = [TAG.sub('', s).strip() for s in sent]
     os.makedirs(a.out, exist_ok=True)
     for i, text in enumerate(sent):
-        prev = plain[i - 1][-400:] if i > 0 else None
-        nxt = plain[i + 1][:400] if i + 1 < len(sent) else None
+        prev = plain[i - 1][-400:] if i > 0 and not v3 else None
+        nxt = plain[i + 1][:400] if i + 1 < len(sent) and not v3 else None
         try:
-            audio = tts(key, a.voice, a.model, text, prev, nxt)
+            audio = tts(key, a.voice, a.model, text, prev, nxt, lang, a.seed)
         except urllib.error.HTTPError as e:
-            if e.code in (400, 422) and (prev or nxt):
-                audio = tts(key, a.voice, a.model, text)  # model without stitching support
+            if e.code in (400, 422) and (prev or nxt or lang):
+                try:  # model without stitching / language_code support
+                    audio = tts(key, a.voice, a.model, text, seed=a.seed)
+                except urllib.error.HTTPError as e2:
+                    sys.exit(f'chunk {i + 1}: HTTP {e2.code} {e2.read()[:300]!r}')
             else:
                 sys.exit(f'chunk {i + 1}: HTTP {e.code} {e.read()[:300]!r}')
         dst = os.path.join(a.out, f'chunk-{i + 1:02d}.mp3')
